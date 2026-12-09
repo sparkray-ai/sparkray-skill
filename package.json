@@ -1,0 +1,49 @@
+{
+  "name": "@sparkray/skill",
+  "version": "0.1.0",
+  "description": "Operate the SparkRay developer API from a coding agent: inspect live models and prices, create and wait for media tasks, upload inputs, retrieve results, and verify webhooks \u2014 through the official SDK, CLI, or MCP server.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sparkray-ai/sparkray-skill.git"
+  },
+  "homepage": "https://sparkray.ai",
+  "bugs": {
+    "url": "https://sparkray.ai/contact"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "main": "./dist/src/skill/index.js",
+  "types": "./dist/src/skill/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/src/skill/index.d.ts",
+      "import": "./dist/src/skill/index.js"
+    }
+  },
+  "bin": {
+    "sparkray-skill": "dist/src/cli.js"
+  },
+  "files": [
+    "dist/src",
+    "skills/sparkray",
+    "README.md",
+    "SECURITY.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test dist/test/*.test.js"
+  },
+  "devDependencies": {
+    "@types/node": "26.4.0",
+    "prettier": "3.9.6",
+    "typescript": "5.9.3"
+  }
+}

@@ -1,0 +1,8 @@
+interface:
+  display_name: "SparkRay"
+  short_description: "Operate SparkRay safely through SDK, CLI, or MCP"
+  default_prompt:
+    "Use $sparkray to inspect the live model catalog and run this SparkRay workflow safely."
+
+policy:
+  allow_implicit_invocation: true
