@@ -1,7 +1,7 @@
 {
   "name": "@sparkray/skill",
-  "version": "0.1.0",
-  "description": "Operate the SparkRay developer API from a coding agent: inspect live models and prices, create and wait for media tasks, upload inputs, retrieve results, and verify webhooks \u2014 through the official SDK, CLI, or MCP server.",
+  "version": "0.2.0",
+  "description": "Agent Skill for calling the SparkRay API safely: free quote and explicit approval before every paid task, unified task lifecycle, errors, uploads and webhook verification.",
   "type": "module",
   "license": "MIT",
   "repository": {

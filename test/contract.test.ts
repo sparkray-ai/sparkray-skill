@@ -19,8 +19,7 @@ const SKILL_FILES = [
   "skills/sparkray/references/api-workflows.md",
   "skills/sparkray/references/safety.md",
 ];
-// README.md joins this list once it is rewritten against the contract.
-const DOC_FILES = [...SKILL_FILES];
+const DOC_FILES = [...SKILL_FILES, "README.md"];
 
 async function read(file: string): Promise<string> {
   return readFile(path.join(ROOT, file), "utf8");
@@ -131,7 +130,10 @@ const FORBIDDEN: [RegExp, string][] = [
   [/quoteId|quote_id/, "quote IDs do not exist"],
   [/maxCharge|max_charge|maximum charge/i, "quotes have no maximum charge field"],
   [/v1beta/, "there is no third dialect"],
-  [/assets\/entities|assets\/usage|\/characters|collectionId|persona/i, "not in the route table"],
+  [
+    /assets\/entities|assets\/usage|\/characters|collectionId|\bpersonas?\b/i,
+    "not in the route table",
+  ],
   [/\/cancel\b|cancelTask|\.cancel\(/, "there is no cancel endpoint"],
   [/\bcredits\b/i, "pricing is a USD balance"],
   [/task\.completed|actualCost/, "not a webhook event or field"],
