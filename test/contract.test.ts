@@ -670,3 +670,20 @@ void test("the webhook verifier in safety.md accepts valid signatures and reject
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+void test("agents/openai.yaml uses only the documented interface and policy keys", async () => {
+  const yaml = await read("skills/sparkray/agents/openai.yaml");
+  const keys = [...yaml.matchAll(/^( *)([A-Za-z_]+):/gm)].map((match) => `${match[1]}${match[2]}`);
+  assert.deepEqual(keys, [
+    "interface",
+    "  display_name",
+    "  short_description",
+    "  default_prompt",
+    "policy",
+    "  allow_implicit_invocation",
+  ]);
+  assert.match(yaml, /display_name: "SparkRay"/);
+  assert.match(yaml, /\$sparkray/);
+  assert.match(yaml, /Do not create a paid task until I approve/);
+  assert.match(yaml, /allow_implicit_invocation: true/);
+});
