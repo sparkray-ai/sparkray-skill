@@ -79,6 +79,11 @@ const ALLOWED_PATHS = new Set([
   "/api/v1/files/{}/commit",
   "/api/v1/files/import",
   "/api/v1/common/download-url",
+  "/api/v1/assets/usage",
+  "/api/v1/assets/entities",
+  "/api/v1/assets/entities/{}",
+  "/api/v1/prompts/enhance",
+  "/console/v1/catalog/prompt-enhance",
   "/api/v1/assets",
   "/api/v1/assets/{}",
   "/v1/models",
@@ -94,6 +99,14 @@ const ALLOWED_PATHS = new Set([
   "/v1/videos/{}",
   "/v1/videos/{}/content",
 ]);
+
+void test("both guides cover Library V2, paid rewrites and Messages authentication", async () => {
+  for (const file of SKILL_FILES.slice(0, 2)) {
+    const text = await read(file);
+    for (const term of ["assets/usage", "assets/entities/{id}", "kind=character", "prompts/enhance", "x-api-key", "POST /v1/messages"])
+      assert.ok(text.includes(term), `${file} misses ${term}`);
+  }
+});
 
 function apiPaths(text: string): string[] {
   const found: string[] = [];
@@ -131,7 +144,7 @@ const FORBIDDEN: [RegExp, string][] = [
   [/maxCharge|max_charge|maximum charge/i, "quotes have no maximum charge field"],
   [/v1beta/, "there is no third dialect"],
   [
-    /assets\/entities|assets\/usage|\/characters|collectionId|\bpersonas?\b/i,
+    /\/characters|collectionId|\bpersonas?\b/i,
     "not in the route table",
   ],
   [/\/cancel\b|cancelTask|\.cancel\(/, "there is no cancel endpoint"],

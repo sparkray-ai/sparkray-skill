@@ -4,6 +4,7 @@
 
 ### Added
 
+- Library V2, paid prompt enhancement and Anthropic Messages authentication with `x-api-key`.
 - Spend rules in `SKILL.md`: a free quote with a positive `amountUsd` and the user's explicit
   approval before every create or retry; `expectedCost` and an `Idempotency-Key` on every create;
   stop and re-quote on a 409 price change; never resubmit after an unclear outcome; `review_pending`
@@ -34,8 +35,7 @@
 
 ### Removed
 
-- Quote ID / maximum-charge wording, the third API dialect, asset entity, character and persona
-  routes, retention override parameters, and error codes that are not in the public contract.
+- Quote ID / maximum-charge wording, the third API dialect, persona routes, retention override parameters, and error codes that are not in the public contract.
 - The `npx skills add` install instructions, which were not verified for this release.
 
 ### Fixed

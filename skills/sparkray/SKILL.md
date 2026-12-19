@@ -68,6 +68,16 @@ these rules apply to it unchanged.
 Exact requests for each step: [references/api-workflows.md](references/api-workflows.md#lifecycle-step-by-step).
 Error handling: [references/api-workflows.md](references/api-workflows.md#errors).
 
+## Library and prompt preparation
+
+- With `read_assets`, use `GET /api/v1/assets/usage` for quota and
+  `GET /api/v1/assets/entities?kind=character` for Cast. Read
+  `GET /api/v1/assets/entities/{id}` and pass the ordered `assets[].uri` references to the model.
+- `POST /api/v1/prompts/enhance` is a separate paid rewrite. Read the public offer, obtain approval
+  for its maximum USD cost, then send one request with a fresh idempotency key. Quote generation
+  separately using the rewritten prompt.
+- Anthropic clients may use `x-api-key` instead of Bearer on `POST /v1/messages` only.
+
 ## Never
 
 - Never print, echo, log or write the API key anywhere: read it from `SPARKRAY_API_KEY` only.

@@ -1,6 +1,6 @@
 # SparkRay API workflows
 
-Base URL `https://api.sparkray.ai`. Every request sends `Authorization: Bearer <key>` with the key
+Base URL `https://api.sparkray.ai`. Authenticated requests normally send `Authorization: Bearer <key>` with the key
 from `SPARKRAY_API_KEY` (keys start with `sk-sr-`). Money is a decimal USD **string** with up to 9
 fractional digits; never parse it into a binary float to compare amounts. Times are RFC 3339 UTC.
 Task IDs look like `sr_…`, uploaded files `sparkray://f/…`, saved assets `sparkray://a/…`.
@@ -16,6 +16,8 @@ Task IDs look like `sr_…`, uploaded files `sparkray://f/…`, saved assets `sp
 - [Upload a local file](#upload-a-local-file)
 - [Download an output](#download-an-output)
 - [Balance and usage](#balance-and-usage)
+- [Library and Cast](#library-and-cast)
+- [Prompt enhancement](#prompt-enhancement)
 - [Text models](#text-models)
 - [Webhooks](#webhooks)
 
@@ -416,7 +418,30 @@ echo "saved $OUT_FILE"
 
 Neither is required before a task; the server checks funds when it accepts one.
 
+## Library and Cast
+
+These Bearer reads require `read_assets`. Read `GET /api/v1/assets/usage` for `data.usage.bytes`,
+`data.usage.count`, `data.limits`, `data.tier` and `data.full`. List characters with
+`GET /api/v1/assets/entities?kind=character&limit=50`. Pass `data.nextCursor` as the URL-encoded
+`cursor` until absent. Each row in `data.items` has an `id` for `GET /api/v1/assets/entities/{id}`.
+Preserve the order of `data.assets[].uri` when filling the model's reference fields.
+Use `previewUrl` for temporary display only. Edit Cast in the web library.
+
+## Prompt enhancement
+
+Read the anonymous `GET /console/v1/catalog/prompt-enhance` offer. Stop unless `data.available`
+is true and `data.maxCostUsd` is a positive decimal within budget. Ask for approval of that
+maximum before this paid call. Use Bearer with `run_models` and record a fresh `Idempotency-Key`.
+Send `POST /api/v1/prompts/enhance` with a body such as
+`{"prompt":"rain at dusk","task":"text-to-video","approach":"expand","look":"cinematic"}`.
+The SDK option `taskType` maps to the wire field `task`. Only `prompt` is required (1–4000 characters).
+Read `data.prompt`, `data.taskId`, `data.costUsd`, `data.settled` and `data.replayed`. Reuse the same
+key after an ambiguous outcome only for the unchanged rewrite. Quote and approve generation separately.
+
 ## Text models
+
+Anthropic clients can send `x-api-key` with the SparkRay key on `POST /v1/messages` as an
+alternative to `Authorization: Bearer`. Send one authentication header and keep keys out of URLs.
 
 Text models use registered protocol-compatible routes on the same host and key:
 `POST /v1/chat/completions`, `/v1/responses`, `/v1/messages`, `/v1/embeddings`, `/v1/audio/speech`,
