@@ -102,6 +102,17 @@ Error handling: [references/api-workflows.md](references/api-workflows.md#errors
   Each row gets a deterministic idempotency key. Never delete state to bypass a refusal.
   A single `sparkray run` also accepts `--download out`.
 
+## CLI transcription and webhook replay
+
+- `sparkray audio transcribe <file> --model <id> --format text --out <new-path>` sends a paid
+  request immediately. Choose a callable `/speech-to-text` model and a local recording up to
+  25 MiB. This route cannot enforce `expectedCost`. For agent-initiated spending use the guarded
+  task lifecycle above. On `transcription_pending`, check the existing task before any retry.
+- With explicit approval and `manage_webhooks`, use
+  `sparkray webhooks replay <delivery-id> --idempotency-key <key> --json` to send the event again.
+  Record the returned `id`, `status`, `eventType` and `idempotencyKey`. A queued replay may still
+  trigger actions at the destination. Reuse the key for the same replay if the outcome is unclear.
+
 ## Never
 
 - Never print, echo, log or write the API key anywhere: read it from `SPARKRAY_API_KEY` only.
