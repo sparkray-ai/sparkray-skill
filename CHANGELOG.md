@@ -47,3 +47,7 @@
 
 - Initial public release of `@sparkray/skill` (`skills/sparkray`).
 - Portable Agent Skill for Claude Code, Codex, Cursor, and Antigravity covering `@sparkray/sdk`, `@sparkray/cli`, and `@sparkray/mcp` (`https://mcp.sparkray.ai`).
+
+## Local workflow update, 2026-12-20
+
+Added Cinema, multi-shot storyboards, Cast references, remote imports and free quote comparisons. Local batches use a combined USD ceiling and a resumable state file. These instructions require matching CLI, SDK and MCP builds.

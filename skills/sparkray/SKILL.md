@@ -78,6 +78,30 @@ Error handling: [references/api-workflows.md](references/api-workflows.md#errors
   separately using the rewritten prompt.
 - Anthropic clients may use `x-api-key` instead of Bearer on `POST /v1/messages` only.
 
+## Studio, imports and local batches
+
+- **Cinema**. Give `sparkray_cinema_shot` a `goal`. Plan camera movement, lens, lighting, color and
+  duration. Put creative direction in the prompt and send only fields allowed by the live schema.
+  For `sparkray_multi_shot_storyboard`, quote and approve the text-to-image keyframes first.
+  Review them, then quote each image-to-video clip with its approved frame and confirm the total.
+- **Cast**. Use `sparkray_cast_consistent_video` to select the character and confirm permission.
+  Reuse the same `sparkray://a/` image across shots. Keep temporary previews out of saved inputs.
+  `sparkray_enhance_and_generate` requires two approvals, one for the rewrite and one for generation.
+- **Import**. Hosted and local MCP accept a direct public HTTPS media or LoRA URL through
+  `sparkray_file_import`. The CLI equivalent is `sparkray files import <url>`.
+  `POST /api/v1/files/import` returns a temporary `data.uri`. Never pass local paths or credentials
+  to the remote tool. Use local `sparkray_upload_file` for files on the user's computer.
+- **Compare**. Pass 2–8 model IDs and the same input to `sparkray_quotes_compare` or run
+  `sparkray compare <model1> <model2> --input @input.json --json`. This is free.
+  Exclude rows with errors. Recheck the chosen model's exact worst case before spending.
+- **Batch**. Use one `{"model":"<id>","input":{}}` object per JSONL line or a CSV with
+  `model,input` and a quoted JSON input cell. Run `sparkray batch quote shots.jsonl` first.
+  Show the combined worst case and get approval. Only then use
+  `sparkray batch run shots.jsonl --max-total-cost <approved-usd> --concurrency 4 --state-file shots.state.json --download out`.
+  Preserve the manifest order and state file. Resume with that same command after interruption.
+  Each row gets a deterministic idempotency key. Never delete state to bypass a refusal.
+  A single `sparkray run` also accepts `--download out`.
+
 ## Never
 
 - Never print, echo, log or write the API key anywhere: read it from `SPARKRAY_API_KEY` only.
