@@ -641,6 +641,39 @@ void test(
         assert.ok(elapsedMs >= 1_400, `expected >= 1.4s honoring Retry-After (1s) + Poll-After (0.5s), got ${elapsedMs}ms`);
       },
     );
+    // HTTP-date Retry-After preserves colons in HH:MM:SS and is honored without truncation.
+    let dateCalls = 0;
+    await withStub(
+      (_seen, response) => {
+        dateCalls += 1;
+        if (dateCalls === 1) {
+          // 4s future HTTP-date exceeds max first-poll jitter (2.5s), proving colons in HH:MM:SS were parsed intact.
+          const retryAt = new Date(Date.now() + 4_000).toUTCString();
+          response.writeHead(429, {
+            "Content-Type": "application/json",
+            "Retry-After": retryAt,
+          });
+          response.end(JSON.stringify({ error: { message: "slow down", type: "rate_limit_error", code: "rate_limit_exceeded" } }));
+          return;
+        }
+        json(response, 200, {
+          taskId: "sr_date1",
+          model: MODEL,
+          state: "succeeded",
+          cost: "0.05",
+          settled: true,
+          contentState: "present",
+        });
+      },
+      async (base, seen) => {
+        const started = Date.now();
+        const result = await runBlock(poll, base, { TASK_ID: "sr_date1" });
+        const elapsedMs = Date.now() - started;
+        assert.equal(result.code, 0, result.stderr);
+        assert.equal(seen.length, 2);
+        assert.ok(elapsedMs >= 2_900, `expected >= 2.9s proving HTTP-date Retry-After (~4s) beat 2.5s max poll jitter, got ${elapsedMs}ms`);
+      },
+    );
   },
 );
 

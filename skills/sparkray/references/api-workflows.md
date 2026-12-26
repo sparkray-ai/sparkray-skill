@@ -191,14 +191,14 @@ trap 'rm -f "$headers"' EXIT
 # Parse Retry-After (delta-seconds or HTTP-date) into positive seconds.
 retry_after_secs() {
   local raw
-  raw=$(awk -F': *' 'tolower($1) == "retry-after" { gsub(/\r$/, "", $2); print $2; exit }' "$headers")
+  raw=$(awk '{ sub(/\r$/, ""); if (tolower($0) ~ /^retry-after:[ \t]*/) { sub(/^[^:]*:[ \t]*/, ""); print; exit } }' "$headers")
   [[ -z $raw ]] && return 0
   if [[ $raw =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
     awk -v s="$raw" 'BEGIN { if (s > 0) printf "%.3f\n", s }'
     return 0
   fi
   local target now
-  target=$(date -u -d "$raw" +%s 2>/dev/null || date -j -u -f "%a, %d %b %Y %H:%M:%S %Z" "$raw" +%s 2>/dev/null || true)
+  target=$(LC_ALL=C date -u -d "$raw" +%s 2>/dev/null || LC_ALL=C date -j -u -f "%a, %d %b %Y %H:%M:%S %Z" "$raw" +%s 2>/dev/null || true)
   now=$(date -u +%s)
   if [[ -n $target ]] && (( target > now )); then echo $(( target - now )); fi
 }
@@ -206,7 +206,7 @@ retry_after_secs() {
 # Read optional server poll hint header X-SparkRay-Poll-After-Ms, clamped to 500..30000 ms.
 poll_after_secs() {
   local raw
-  raw=$(awk -F': *' 'tolower($1) == "x-sparkray-poll-after-ms" { gsub(/\r$/, "", $2); print $2; exit }' "$headers")
+  raw=$(awk '{ sub(/\r$/, ""); if (tolower($0) ~ /^x-sparkray-poll-after-ms:[ \t]*/) { sub(/^[^:]*:[ \t]*/, ""); print; exit } }' "$headers")
   if [[ $raw =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
     awk -v ms="$raw" 'BEGIN {
       if (ms <= 0) exit
