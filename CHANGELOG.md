@@ -1,6 +1,16 @@
 # Changelog
 
-## 0.2.0 — Unreleased
+## 0.2.1 — 2026-12-26
+
+### Changed
+
+- Updated polling workflow guidance in `SKILL.md` and `references/api-workflows.md` to use 2 s–20 s progressive backoff with post-clamp jitter, honor `Retry-After` (+0..25% jitter) and `X-SparkRay-Poll-After-Ms`, add `curl` timeouts, and avoid nested retries inside poll loops.
+
+### Fixed
+
+- Preserved HTTP-date colons (`HH:MM:SS`) when parsing `Retry-After` headers in the bash polling snippet on macOS and Linux.
+
+## 0.2.0 — 2026-12-21
 
 ### Added
 

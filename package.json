@@ -1,6 +1,6 @@
 {
   "name": "@sparkray/skill",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Agent Skill for calling the SparkRay API safely: free quote and explicit approval before every paid task, unified task lifecycle, errors, uploads and webhook verification.",
   "type": "module",
   "license": "MIT",
