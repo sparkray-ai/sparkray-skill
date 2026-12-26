@@ -595,8 +595,63 @@ void test(
         assert.equal(seen.length, 1);
       },
     );
+    // 429 Retry-After and X-SparkRay-Poll-After-Ms are honored without nested retry amplification.
+    let rateCalls = 0;
+    await withStub(
+      (_seen, response) => {
+        rateCalls += 1;
+        if (rateCalls === 1) {
+          response.writeHead(429, {
+            "Content-Type": "application/json",
+            "Retry-After": "1",
+          });
+          response.end(JSON.stringify({ error: { message: "slow down", type: "rate_limit_error", code: "rate_limit_exceeded" } }));
+          return;
+        }
+        if (rateCalls === 2) {
+          response.writeHead(200, {
+            "Content-Type": "application/json",
+            "X-SparkRay-Poll-After-Ms": "500",
+          });
+          response.end(JSON.stringify({
+            taskId: "sr_hint1",
+            model: MODEL,
+            state: "running",
+            cost: "0.05",
+            settled: false,
+            contentState: "present",
+          }));
+          return;
+        }
+        json(response, 200, {
+          taskId: "sr_hint1",
+          model: MODEL,
+          state: "succeeded",
+          cost: "0.05",
+          settled: true,
+          contentState: "present",
+        });
+      },
+      async (base, seen) => {
+        const started = Date.now();
+        const result = await runBlock(poll, base, { TASK_ID: "sr_hint1" });
+        const elapsedMs = Date.now() - started;
+        assert.equal(result.code, 0, result.stderr);
+        assert.equal(seen.length, 3);
+        assert.ok(elapsedMs >= 1_400, `expected >= 1.4s honoring Retry-After (1s) + Poll-After (0.5s), got ${elapsedMs}ms`);
+      },
+    );
   },
 );
+
+void test("polling docs specify progressive 15-20s backoff, jitter, Retry-After and X-SparkRay-Poll-After-Ms", async () => {
+  const skill = await read("skills/sparkray/SKILL.md");
+  const workflows = await read("skills/sparkray/references/api-workflows.md");
+  for (const term of ["15–20 s", "jitter", "Retry-After", "X-SparkRay-Poll-After-Ms"]) {
+    assert.ok(skill.includes(term), `SKILL.md misses ${term}`);
+    assert.ok(workflows.includes(term), `api-workflows.md misses ${term}`);
+  }
+});
 
 void test("the webhook verifier in safety.md accepts valid signatures and rejects the rest", async () => {
   const blocks = (await allBlocks(["skills/sparkray/references/safety.md"])).filter(

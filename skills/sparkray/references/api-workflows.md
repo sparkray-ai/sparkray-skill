@@ -185,28 +185,105 @@ BASE="${SPARKRAY_BASE_URL:-https://api.sparkray.ai}"
 TASK_ID="${TASK_ID:?set TASK_ID to the taskId from the create response}"
 WAIT_SECONDS="${WAIT_SECONDS:-1260}"  # the task deadline (20 minutes) plus a 60 s grace
 
-delay=2
+headers=$(mktemp)
+trap 'rm -f "$headers"' EXIT
+
+# Parse Retry-After (delta-seconds or HTTP-date) into positive seconds.
+retry_after_secs() {
+  local raw
+  raw=$(awk -F': *' 'tolower($1) == "retry-after" { gsub(/\r$/, "", $2); print $2; exit }' "$headers")
+  [[ -z $raw ]] && return 0
+  if [[ $raw =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+    awk -v s="$raw" 'BEGIN { if (s > 0) printf "%.3f\n", s }'
+    return 0
+  fi
+  local target now
+  target=$(date -u -d "$raw" +%s 2>/dev/null || date -j -u -f "%a, %d %b %Y %H:%M:%S %Z" "$raw" +%s 2>/dev/null || true)
+  now=$(date -u +%s)
+  if [[ -n $target ]] && (( target > now )); then echo $(( target - now )); fi
+}
+
+# Read optional server poll hint header X-SparkRay-Poll-After-Ms, clamped to 500..30000 ms.
+poll_after_secs() {
+  local raw
+  raw=$(awk -F': *' 'tolower($1) == "x-sparkray-poll-after-ms" { gsub(/\r$/, "", $2); print $2; exit }' "$headers")
+  if [[ $raw =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+    awk -v ms="$raw" 'BEGIN {
+      if (ms <= 0) exit
+      if (ms < 500) ms = 500
+      if (ms > 30000) ms = 30000
+      printf "%.3f\n", ms / 1000.0
+    }'
+  fi
+}
+
+# Apply ±25% jitter after clamping, or +0..25% positive jitter for server-requested delays.
+jittered_sleep() {
+  local base="$1" mode="$2" left="$3" r="$RANDOM"
+  awk -v base="$base" -v mode="$mode" -v left="$left" -v r="$r" 'BEGIN {
+    u = r / 32767.0
+    if (mode == "positive") d = base * (1.0 + u * 0.25)
+    else if (mode == "hint") d = base * (1.0 + u * 0.15)
+    else d = base * (0.75 + u * 0.50)
+    if (d > left) d = left
+    if (d < 0.05) d = 0.05
+    printf "%.3f\n", d
+  }'
+}
+
+delay="2.0"
+max_delay="20.0"
 while :; do
-  code=$(curl -sS -o status.json -w '%{http_code}' \
+  : > "$headers"
+  # Single attempt per poll (no inner curl --retry) so 429/503 responses are never amplified.
+  code=$(curl -sS --connect-timeout 10 --max-time 30 -D "$headers" -o status.json -w '%{http_code}' \
     -H @<(printf 'Authorization: Bearer %s\n' "$SPARKRAY_API_KEY") "$BASE/v1/tasks/$TASK_ID") || code=000
+  next_sleep=""
   case "$code" in
     200)
       state=$(jq -r '.state' status.json)
       case "$state" in succeeded | failed | expired | canceled) break ;; esac
       echo "state: $state $(jq -r '.errorCode // ""' status.json)"
+      hint=$(poll_after_secs)
+      if [[ -n $hint ]]; then
+        next_sleep=$(jittered_sleep "$hint" hint $(( WAIT_SECONDS - SECONDS )))
+      fi
       ;;
-    000 | 429 | 5??) echo "temporary error ($code); still waiting" >&2 ;;
+    000 | 429 | 5??)
+      echo "temporary error ($code); still waiting" >&2
+      ra=$(retry_after_secs)
+      if [[ -n $ra ]]; then
+        next_sleep=$(jittered_sleep "$ra" positive $(( WAIT_SECONDS - SECONDS )))
+      fi
+      ;;
     *) cat status.json >&2; echo >&2; exit 1 ;;
   esac
-  if (( SECONDS >= WAIT_SECONDS )); then
+  left=$(( WAIT_SECONDS - SECONDS ))
+  if (( left <= 0 )); then
     echo "Stopped waiting. Task $TASK_ID keeps running and is billed normally: poll it later, do not resubmit." >&2
     exit 3
   fi
-  sleep "$delay"
-  if (( delay < 5 )); then delay=$(( delay + 1 )); fi
+  if [[ -z $next_sleep ]]; then
+    next_sleep=$(jittered_sleep "$delay" poll "$left")
+  fi
+  sleep "$next_sleep"
+  delay=$(awk -v d="$delay" -v cap="$max_delay" 'BEGIN { n = d * 1.5; if (n > cap) n = cap; printf "%.3f\n", n }')
 done
 jq '{taskId, state, settled, cost, contentState, errorCode, errorMessage, output}' status.json
 ```
+
+Polling guidance:
+
+- Start fast (`2 s → 3 s → 4.5 s` in the first ~15 s) for quick image/audio jobs, then back off
+  progressively to **15–20 s** for long video tasks, applying jitter (`±25%`) **after** clamping so
+  concurrent callers do not synchronize.
+- Make each poll a single HTTP attempt — never run an inner retry loop (`curl --retry`, SDK
+  `maxRetries`) inside a polling loop, or transient errors/429s multiply traffic by 3x.
+- On `429` or `503`, honor `Retry-After` (delta-seconds or HTTP-date) with `+0..25%` positive
+  jitter (bounded only by your wait deadline); never discard `Retry-After` and poll at 5 s.
+- Honor the optional `X-SparkRay-Poll-After-Ms` response header (clamped to `500 ms`–`30 s` with
+  small positive jitter) when present.
+- For server-side workflows with a public HTTPS receiver, prefer `webhookUrl` over polling.
 
 The task record (`GET /v1/tasks/{taskId}`, bare object): `taskId`, `model`, `state`, `cost`,
 `settled`, `createdAt`, `deadlineAt`, `contentState` (`present` or `purged`), `retention`
@@ -256,7 +333,7 @@ the HTTP status and refine with the `message` text below; when nothing matches, 
 | 410 · `data.reason` `ASSET_UNAVAILABLE` | The output is gone | It cannot be downloaded any more. Do not retry. |
 | 413 | Upload too large | Use a smaller file (`maxBytes` from the upload ticket). |
 | 429 · message `too many active tasks…` · `code` 42901 | Too many tasks running | Wait for a running task to finish; do not retry right away. |
-| 429 · `rate_limit_exceeded` · `code` 429 | Rate limited | Wait `Retry-After` seconds when the header is present; it is not always sent, so otherwise back off (0.5 s doubling, up to 8 s, with jitter). Give up after a few attempts. |
+| 429 · `rate_limit_exceeded` · `code` 429 | Rate limited | Wait `Retry-After` seconds plus `+0..25%` positive jitter when the header is present (seconds or HTTP-date); it is not always sent, so otherwise back off (0.5 s doubling, up to 8 s, with jitter). Give up after a few attempts. |
 | 503 on quote · message `pricing is temporarily unavailable…` | No price available | Do not create the task. Try again later. |
 | 503 · message `this model is temporarily unavailable…` | Model briefly unavailable | Try again later, or choose another model with the user. |
 | 500 / 502 / 503 / 504, `upstream_error`, `unavailable` | Server side, temporary | Reads: retry with backoff. Creates: retry only with the same `Idempotency-Key`, or look the task up. |
@@ -269,7 +346,9 @@ the HTTP status and refine with the `message` text below; when nothing matches, 
   request (model, input, `expectedCost`, webhook URL) is a 409.
 - Retry automatically only reads, quotes, purges, and creates that carry an idempotency key, and only
   on network errors, 429 and 5xx: two retries, backoff from 0.5 s doubling to at most 8 s with jitter,
-  `Retry-After` honoured when present. Never retry 400, 401, 402, 403, 404, 409.
+  `Retry-After` honoured with `+0..25%` positive jitter when present. Inside a task-polling loop,
+  disable inner retries (single attempt per poll) and back off progressively up to 15–20 s with
+  jitter so transient failures never amplify. Never retry 400, 401, 402, 403, 404, 409.
 - Streams (`/api/v1/jobs/stream`) are never retried automatically: a retry is a second paid request.
 
 ## Task history and purge

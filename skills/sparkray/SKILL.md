@@ -60,8 +60,11 @@ these rules apply to it unchanged.
 4. **Confirm:** show the amount, get an explicit yes (rule 2).
 5. **Create (paid):** `POST /v1/tasks` with `{"model","input","expectedCost"}` and `Idempotency-Key`.
    HTTP 202; the task ID is top-level `.taskId`.
-6. **Poll:** `GET /v1/tasks/{taskId}` every 2–5 s until `state` is terminal. If you give up waiting,
-   report the task ID: the task keeps running and is billed normally; resume polling later.
+6. **Poll (or use a webhook):** `GET /v1/tasks/{taskId}` progressively from 2 s up to 15–20 s with
+   jitter (honoring `X-SparkRay-Poll-After-Ms` and `Retry-After` on 429/503, with no nested retry
+   inside the poll loop) until `state` is terminal; prefer `webhookUrl` for long tasks when a public
+   HTTPS receiver is available. If you give up waiting, report the task ID: the task keeps running
+   and is billed normally; resume polling later.
 7. **Read outputs:** `.output` is model-specific; on `failed` / `expired` / `canceled` report
    `errorCode` and `errorMessage`, plus `cost` and `settled`.
 
